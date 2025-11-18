@@ -1,0 +1,132 @@
+<div id="live-sheet-listings">
+  <h2>LIVE Listings</h2>
+
+  <div id="live-sheet-error" style="display:none; margin-bottom:10px; color:#b00020;"></div>
+
+  <table id="live-sheet-table">
+    <thead></thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<script>
+// Google Apps Script web app endpoint (LIVE tab)
+const LIVE_SHEET_API_URL = "https://script.google.com/macros/s/AKfycby4H95BqR3Gq2wMxheK3S9wCUS9mu1NbFIhlA09x9PudZEJWCD6GdS4EP65QtPGKZ7x0g/exec";
+
+(async function loadLiveSheetListings() {
+  const errorBox = document.getElementById("live-sheet-error");
+  const table = document.getElementById("live-sheet-table");
+  const thead = table.querySelector("thead");
+  const tbody = table.querySelector("tbody");
+
+  function showError(message) {
+    errorBox.textContent = message;
+    errorBox.style.display = "block";
+  }
+
+  try {
+    const response = await fetch(LIVE_SHEET_API_URL, { method: "GET" });
+
+    if (!response.ok) {
+      throw new Error("Network error: " + response.status);
+    }
+
+    // Read raw text first so we can debug if anything is off
+    const raw = await response.text();
+    console.log("RAW API RESPONSE:", raw);
+
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch (err) {
+      console.error("JSON parse error:", err);
+      showError("Could not read data from the API. Check the browser console for details.");
+      return;
+    }
+
+    // Apps Script structured error
+    if (data && data.error) {
+      showError(data.message || "There was an error from the Sheets API.");
+      return;
+    }
+
+    if (!Array.isArray(data) || data.length === 0) {
+      showError("No listings found.");
+      return;
+    }
+
+    const rows = data;
+    const keys = Object.keys(rows[0]);
+
+    // Header row
+    const headerRow = document.createElement("tr");
+    keys.forEach(function (key) {
+      const th = document.createElement("th");
+      th.textContent = key.replace(/_/g, " ");
+      headerRow.appendChild(th);
+    });
+    thead.appendChild(headerRow);
+
+    // Body rows
+    rows.forEach(function (row) {
+      const tr = document.createElement("tr");
+
+      keys.forEach(function (key) {
+        const td = document.createElement("td");
+        const value = row[key] == null ? "" : row[key];
+
+        if (typeof value === "string" && value.indexOf("http") === 0) {
+          const a = document.createElement("a");
+          a.href = value;
+          a.textContent = value;  // full URL
+          a.target = "_blank";
+          a.rel = "noopener";
+          td.appendChild(a);
+        } else {
+          td.textContent = value;
+        }
+
+        tr.appendChild(td);
+      });
+
+      tbody.appendChild(tr);
+    });
+  } catch (e) {
+    console.error(e);
+    showError("There was a problem loading listings. Please try again later.");
+  }
+})();
+</script>
+
+<style>
+#live-sheet-listings {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+}
+
+#live-sheet-listings h2 {
+  font-size: 18px;
+  margin-bottom: 10px;
+}
+
+#live-sheet-listings table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+#live-sheet-listings th,
+#live-sheet-listings td {
+  border: 1px solid #dddddd;
+  padding: 6px 8px;
+  vertical-align: top;
+}
+
+#live-sheet-listings th {
+  text-align: left;
+  font-weight: 600;
+}
+
+#live-sheet-listings tr:nth-child(even) {
+  background-color: #fafafa;
+}
+</style>
